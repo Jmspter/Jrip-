@@ -1,261 +1,222 @@
-use std::{fs, path::{PathBuf}, process::Command};
+// =============================================================================
+// Jrip - Extrator de Áudio para arquivos de vídeo
+// =============================================================================
+// Aplicação desktop construída com Iced.rs que permite navegar pelo sistema
+// de arquivos, localizar arquivos de vídeo (.mkv, .mp4, etc.) e extrair
+// o áudio usando ffmpeg.
+//
+// # Arquitetura
+// - Segue o padrão Elm Architecture (Model-View-Update)
+// - Estado centralizado em `AppState`
+// - Mensagens tipadas em `Message`
+// - Operações assíncronas via `Task::perform`
+// - Design system interno para consistência visual
+//
+// # Estrutura de Módulos
+// - models: Tipos de domínio (FileEntry, Popup, etc.)
+// - state: Estado centralizado da aplicação
+// - messages: Enum de mensagens/eventos
+// - styles: Design system (cores, espaçamento, estilos)
+// - services: Interação com ffmpeg e filesystem
+// - components: Componentes de UI reutilizáveis
+// =============================================================================
 
-use iced::{
-    Border, Element,
-    Length::Fill,
-    Shadow, Task,
-    widget::{button, column, horizontal_rule, row, text},
-    window,
-};
+mod models;
+mod state;
+mod messages;
+mod styles;
+mod services;
+mod components;
 
-#[derive(Debug)]
-struct AppState {
-    current_dir: PathBuf,
-    current_files: Vec<(String, bool)>,
-    popup: Option<String>
-}
+use iced::{Element, Task, window};
+use iced::widget::{column, container, horizontal_rule};
+use iced::Length;
 
-impl Default for AppState {
-    fn default() -> Self {
-        let current_dir = std::env::current_dir().unwrap();
-        let current_files: Vec<(String, bool)> = get_files(&current_dir);
-        AppState {
-            current_dir,
-            current_files,
-            popup: None,
-        }
-    }
-}
+use state::AppState;
+use messages::Message;
+use components::{header, popup, file_list};
+use styles::spacing;
 
-#[derive(Debug, Clone)]
-enum Message {
-    Exit,
-    CD(PathBuf),
-    JRIP(PathBuf),
-    ClosePopup,
-}
-
-fn update(state: &mut AppState, message: Message) -> Task<Message> {
-    match message {
-        Message::Exit => window::get_latest().and_then(window::close),
-        Message::CD(path_buf) => {
-            state.current_dir = path_buf;
-            state.current_files = get_files(&state.current_dir);
-            Task::none()
-        }
-        Message::JRIP(path_buf) => {
-            if let Some(parent) = path_buf.parent() {
-                let mut new_file = parent.to_path_buf();
-                new_file.push("output.mp3");
-
-                if let Ok(output) = Command::new("ffmpeg")
-                    .args([
-                        "-i",
-                        path_buf.to_str().unwrap_or("/home"),
-                        "-y",
-                        new_file.to_str().unwrap_or("/home"),
-                    ])
-                    .status()
-                {
-                    if output.success() {
-                        state.popup = Some(String::from("Audio extracted successfully!"));
-                    } else {
-                        state.popup = Some(String::from("Failed to extract audio."));
-                    }
-                }
-            }
-            Task::none()
-        }
-        Message::ClosePopup => {
-            state.popup = None;
-            Task::none()
-        }
-    }
-}
-
-fn view(state: &AppState) -> Element<Message> {
-    let mut content = column![
-        row![
-            text(state.current_dir.to_str().unwrap_or("unknown directory"))
-                .size(20)
-                .width(Fill),
-            button(text("Up").size(14))
-                .padding([6, 12])
-                .style(macos_button_style)
-                .on_press(Message::CD(
-                (state
-                    .current_dir
-                    .parent()
-                    .unwrap_or(&state.current_dir)
-                    .to_path_buf())
-            )),
-            button(text("Exit").size(14))
-                .padding([6, 12])
-                .style(macos_button_style)
-                .on_press(Message::Exit)
-        ]
-        .align_y(iced::Alignment::Center)
-        .spacing(12)
-    ]
-    .spacing(10)
-    .padding(20);
-
-    content = content.push(horizontal_rule(1));
-
-    if let Some(pat) = &state.popup {
-        content = content.push(
-            row![
-                text(pat).width(Fill).size(14),
-                button(text("Close").size(14))
-                    .padding([6, 12])
-                    .style(macos_button_style)
-                    .on_press(Message::ClosePopup)
-            ]
-            .align_y(iced::Alignment::Center)
-            .spacing(12)
-            .padding(10)
-        );
-        content = content.push(horizontal_rule(1));
-    }
-
-    let mut files_col = column![].spacing(4);
-
-    for file in &state.current_files {
-        let file_name = text(&file.0).size(14);
-        let mut file_path = state.current_dir.clone();
-        file_path.push(&file.0);
-        
-        if file.1 {
-            files_col = files_col.push(
-                button(row![text(">").size(16), file_name].spacing(8))
-                    .width(Fill)
-                    .padding(8)
-                    .style(dir_button_style)
-                    .on_press(Message::CD(file_path)),
-            );
-        } else {
-            files_col = files_col.push(
-                row![
-                    row![text("-").size(16), file_name].spacing(8).width(Fill),
-                    button(text("Jrip").size(12))
-                        .padding([4, 10])
-                        .style(macos_primary_button_style)
-                        .on_press(Message::JRIP(file_path))
-                ]
-                .align_y(iced::Alignment::Center)
-                .padding(8)
-            );
-        }
-    }
-    
-    content = content.push(iced::widget::scrollable(files_col));
-    content.into()
-}
-
-fn dir_button_style(theme: &iced::Theme, status: button::Status) -> button::Style {
-    match status {
-        button::Status::Hovered => button::Style {
-            background: Some(iced::Background::Color(iced::Color::from_rgba(0.0, 0.0, 0.0, 0.05))),
-            text_color: iced::Color::BLACK,
-            border: Border {
-                radius: 6.0.into(),
-                ..Border::default()
-            },
-            ..button::Style::default()
-        },
-        _ => button::Style {
-            background: None,
-            text_color: iced::Color::BLACK,
-            border: Border::default(),
-            shadow: Shadow::default(),
-        },
-    }
-}
-
-fn macos_button_style(_theme: &iced::Theme, status: button::Status) -> button::Style {
-    let base = button::Style {
-        background: Some(iced::Background::Color(iced::Color::WHITE)),
-        text_color: iced::Color::BLACK,
-        border: Border {
-            radius: 6.0.into(),
-            width: 1.0,
-            color: iced::Color::from_rgb(0.85, 0.85, 0.85),
-        },
-        shadow: Shadow {
-            color: iced::Color::from_rgba(0.0, 0.0, 0.0, 0.05),
-            offset: iced::Vector::new(0.0, 1.0),
-            blur_radius: 2.0,
-        },
-    };
-    
-    match status {
-        button::Status::Hovered => button::Style {
-            background: Some(iced::Background::Color(iced::Color::from_rgb(0.98, 0.98, 0.98))),
-            border: Border {
-                color: iced::Color::from_rgb(0.8, 0.8, 0.8),
-                ..base.border
-            },
-            ..base
-        },
-        button::Status::Pressed => button::Style {
-            background: Some(iced::Background::Color(iced::Color::from_rgb(0.95, 0.95, 0.95))),
-            ..base
-        },
-        _ => base,
-    }
-}
-
-fn macos_primary_button_style(_theme: &iced::Theme, status: button::Status) -> button::Style {
-    let blue = iced::Color::from_rgb(0.0, 0.48, 1.0);
-    let base = button::Style {
-        background: Some(iced::Background::Color(blue)),
-        text_color: iced::Color::WHITE,
-        border: Border {
-            radius: 6.0.into(),
-            ..Border::default()
-        },
-        shadow: Shadow::default(),
-    };
-
-    match status {
-        button::Status::Hovered => button::Style {
-            background: Some(iced::Background::Color(iced::Color::from_rgb(0.1, 0.5, 1.0))),
-            ..base
-        },
-        button::Status::Pressed => button::Style {
-            background: Some(iced::Background::Color(iced::Color::from_rgb(0.0, 0.4, 0.9))),
-            ..base
-        },
-        _ => base,
-    }
-}
+// =============================================================================
+// FUNÇÃO PRINCIPAL
+// =============================================================================
 
 fn main() -> iced::Result {
-    iced::application("Jrip", update, view)
-        .theme(|_s| iced::Theme::Light)
+    iced::application("Jrip - Extrator de Áudio", update, view)
+        .theme(|_| iced::Theme::Light)
+        .window_size((800.0, 600.0))
         .run()
 }
 
-fn get_files(path: &PathBuf) -> Vec<(String, bool)> {
-    let mut dirs = Vec::default();
-    let mut files = Vec::default();
+// =============================================================================
+// FUNÇÃO UPDATE
+// =============================================================================
 
-    if let Ok(read_dir) = fs::read_dir(path) {
-        for read in read_dir {
-            if let Ok(dir_entry) = read {
-                if let Some(name) = dir_entry.file_name().to_str() {
-                    if dir_entry.path().is_dir() {
-                        dirs.push((name.to_string(), true));
-                    } else {
-                        if name.ends_with("mkv") {
-                            files.push((name.to_string(), false));
-                        }
-                    }
-                }
+/// Processa mensagens e atualiza o estado da aplicação
+/// 
+/// Esta função segue o padrão Elm Architecture:
+/// - Recebe o estado atual mutável e uma mensagem
+/// - Modifica o estado conforme necessário
+/// - Retorna uma Task para operações assíncronas ou Task::none()
+/// 
+/// # Regras de Arquitetura
+/// - NENHUMA operação bloqueante deve ser executada aqui
+/// - Operações de I/O usam Task::perform
+/// - Toda mutação de estado é explícita e rastreável
+fn update(state: &mut AppState, message: Message) -> Task<Message> {
+    match message {
+        // =====================================================================
+        // Navegação
+        // =====================================================================
+        
+        Message::NavigateTo(path) => {
+            state.navigate_to(path);
+            Task::none()
+        }
+        
+        Message::NavigateUp => {
+            state.navigate_up();
+            Task::none()
+        }
+        
+        Message::Refresh => {
+            state.refresh();
+            Task::none()
+        }
+
+        // =====================================================================
+        // Extração de Áudio
+        // =====================================================================
+        
+        Message::StartExtraction(path) => {
+            // Verifica se ffmpeg está disponível
+            if !state.ffmpeg_available {
+                state.show_error("ffmpeg não encontrado. Por favor, instale o ffmpeg.");
+                return Task::none();
             }
+
+            // Marca o arquivo como em processamento
+            state.set_processing(&path);
+
+            // Executa a extração de forma assíncrona
+            // Task::perform executa a future em uma thread separada
+            // e envia o resultado como mensagem quando concluir
+            let format = state.output_format;
+            Task::perform(
+                services::ffmpeg::extract_audio(path, format),
+                Message::ExtractionCompleted,
+            )
+        }
+        
+        Message::ExtractionCompleted(result) => {
+            if result.success {
+                state.set_completed(&result.source_path);
+                state.show_success(&result.message);
+            } else {
+                state.set_failed(&result.source_path);
+                state.show_error(&result.message);
+            }
+            Task::none()
+        }
+
+        // =====================================================================
+        // Interface do Usuário
+        // =====================================================================
+        
+        Message::ClosePopup => {
+            state.close_popup();
+            Task::none()
+        }
+        
+        Message::Exit => {
+            window::get_latest().and_then(window::close)
         }
     }
+}
 
-    dirs.append(&mut files);
-    dirs
+// =============================================================================
+// FUNÇÃO VIEW
+// =============================================================================
+
+/// Renderiza a interface do usuário baseada no estado atual
+/// 
+/// Esta função é pura: não modifica estado, apenas gera Elements.
+/// Toda lógica pesada deve ser pré-computada no estado.
+/// 
+/// # Estrutura da UI
+/// ```text
+/// ┌─────────────────────────────────────────┐
+/// │ Header (caminho + botões)               │
+/// ├─────────────────────────────────────────┤
+/// │ Popup (se houver feedback)              │
+/// ├─────────────────────────────────────────┤
+/// │ Lista de arquivos (scrollable)          │
+/// │   - Diretórios                          │
+/// │   - Arquivos de vídeo                   │
+/// └─────────────────────────────────────────┘
+/// ```
+fn view(state: &AppState) -> Element<'_, Message> {
+    // Monta o conteúdo principal
+    let mut content = column![]
+        .spacing(spacing::MD)
+        .padding(spacing::CONTAINER_PADDING);
+
+    // Header com caminho e botões
+    content = content.push(header::header(
+        state.current_directory_display(),
+        !state.is_at_root(),
+    ));
+
+    // Linha separadora
+    content = content.push(horizontal_rule(1));
+
+    // Popup de feedback (se houver)
+    if let Some(ref popup_data) = state.popup {
+        content = content.push(popup::popup_view(popup_data));
+    }
+
+    // Aviso se ffmpeg não está disponível
+    if !state.ffmpeg_available {
+        content = content.push(ffmpeg_warning_view());
+    }
+
+    // Lista de arquivos
+    content = content.push(
+        file_list::file_list(&state.entries, &state.processing_states)
+    );
+
+    // Container principal
+    container(content)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
+}
+
+/// Renderiza aviso de ffmpeg não disponível
+fn ffmpeg_warning_view<'a>() -> Element<'a, Message> {
+    use iced::widget::{container, row, text};
+    use iced::Alignment;
+    
+    let content = row![
+        text("⚠️").size(styles::font_sizes::LG),
+        text("ffmpeg não encontrado. A extração de áudio não funcionará.")
+            .size(styles::font_sizes::MD),
+    ]
+    .spacing(styles::spacing::MD)
+    .align_y(Alignment::Center)
+    .padding(styles::spacing::MD);
+
+    container(content)
+        .style(|_| iced::widget::container::Style {
+            background: Some(iced::Background::Color(styles::palette::ERROR_BACKGROUND)),
+            border: iced::Border {
+                radius: styles::borders::RADIUS_MD.into(),
+                width: styles::borders::WIDTH_DEFAULT,
+                color: styles::palette::ERROR,
+            },
+            text_color: Some(styles::palette::ERROR),
+            ..Default::default()
+        })
+        .width(Length::Fill)
+        .into()
 }

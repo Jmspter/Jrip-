@@ -1,7 +1,9 @@
 [package]
 name = "jrip"
 version = "0.1.0"
-edition = "2024"
+edition = "2021"
+description = "Extrator de áudio para arquivos de vídeo usando ffmpeg"
+license = "MIT"
 
 [dependencies]
 iced = "0.13.1"
