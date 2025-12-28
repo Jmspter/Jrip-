@@ -25,8 +25,8 @@ use crate::styles::{self, font_sizes, spacing};
 /// * `popup` - O popup a ser renderizado
 pub fn popup_view<'a>(popup: &'a Popup) -> Element<'a, Message> {
     let icon = match popup {
-        Popup::Success(_) => "✓",
-        Popup::Error(_) => "✗",
+        Popup::Success(_) => "O",
+        Popup::Error(_) => "X",
         Popup::Info(_) => "ℹ",
     };
 

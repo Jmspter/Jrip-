@@ -27,7 +27,7 @@ pub fn header(current_path: String, can_go_up: bool) -> Element<'static, Message
         .size(font_sizes::XL);
 
     let up_button = {
-        let btn = button(text("⬆ Subir").size(font_sizes::MD))
+        let btn = button(text("Subir").size(font_sizes::MD))
             .padding([spacing::SM, spacing::MD])
             .style(styles::secondary_button);
         
@@ -38,12 +38,12 @@ pub fn header(current_path: String, can_go_up: bool) -> Element<'static, Message
         }
     };
 
-    let refresh_button = button(text("↻").size(font_sizes::LG))
+    let refresh_button = button(text("R").size(font_sizes::MD))
         .padding([spacing::SM, spacing::MD])
         .style(styles::secondary_button)
         .on_press(Message::Refresh);
 
-    let exit_button = button(text("✕ Sair").size(font_sizes::MD))
+    let exit_button = button(text("X").size(font_sizes::MD))
         .padding([spacing::SM, spacing::MD])
         .style(styles::secondary_button)
         .on_press(Message::Exit);

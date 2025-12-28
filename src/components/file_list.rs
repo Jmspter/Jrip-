@@ -60,7 +60,7 @@ fn file_entry_row<'a>(entry: &'a FileEntry, processing_state: ProcessingState) -
 fn directory_row<'a>(entry: &'a FileEntry) -> Element<'a, Message> {
     button(
         row![
-            text("📁").size(font_sizes::LG),
+            text(">").size(font_sizes::LG),
             text(&entry.name).size(font_sizes::MD),
         ]
         .spacing(spacing::SM)
@@ -76,7 +76,7 @@ fn directory_row<'a>(entry: &'a FileEntry) -> Element<'a, Message> {
 /// Renderiza uma linha para um arquivo de vídeo
 fn video_file_row<'a>(entry: &'a FileEntry, processing_state: ProcessingState) -> Element<'a, Message> {
     let file_info = row![
-        text("🎬").size(font_sizes::LG),
+        text(">").size(font_sizes::LG),
         text(&entry.name).size(font_sizes::MD),
     ]
     .spacing(spacing::SM)
@@ -96,7 +96,7 @@ fn video_file_row<'a>(entry: &'a FileEntry, processing_state: ProcessingState) -
 fn extraction_button<'a>(entry: &'a FileEntry, processing_state: ProcessingState) -> Element<'a, Message> {
     match processing_state {
         ProcessingState::Idle => {
-            button(text("🎵 Extrair").size(font_sizes::SM))
+            button(text("- Extrair").size(font_sizes::SM))
                 .padding([spacing::XS, spacing::MD])
                 .style(styles::primary_button)
                 .on_press(Message::StartExtraction(entry.full_path.clone()))
@@ -109,7 +109,7 @@ fn extraction_button<'a>(entry: &'a FileEntry, processing_state: ProcessingState
                 .into() // Sem on_press = desabilitado
         }
         ProcessingState::Completed => {
-            button(text("✓ Concluído").size(font_sizes::SM))
+            button(text("O Concluido").size(font_sizes::SM))
                 .padding([spacing::XS, spacing::MD])
                 .style(styles::success_button)
                 .on_press(Message::StartExtraction(entry.full_path.clone()))
@@ -128,7 +128,7 @@ fn extraction_button<'a>(entry: &'a FileEntry, processing_state: ProcessingState
 /// Renderiza o estado vazio quando não há arquivos
 fn empty_state<'a>() -> Element<'a, Message> {
     let content = column![
-        text("📂").size(48),
+        text(">").size(48),
         text("Nenhum arquivo de vídeo encontrado").size(font_sizes::LG),
         text("Navegue para uma pasta com arquivos .mkv, .mp4, etc.")
             .size(font_sizes::MD)
